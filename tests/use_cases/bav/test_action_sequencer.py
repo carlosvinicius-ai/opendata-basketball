@@ -1,9 +1,14 @@
 """Unit tests for ActionSequencer."""
 
+from pathlib import Path
+
 import polars as pl
+import pytest
 
 from infrastructure.event_loader import load_events
 from use_cases.bav.action_sequencer import ActionSequencer
+
+HAS_RAW_EVENTS = Path("data/matches/114243/114243_dynamic_events.json").exists()
 
 
 def test_action_sequencer_ordering():
@@ -39,6 +44,7 @@ def test_action_sequencer_ordering():
     assert df["start_frame"].to_list() == [100, 120, 150]
 
 
+@pytest.mark.skipif(not HAS_RAW_EVENTS, reason="Raw SkillCorner events not present (excluded from git)")
 def test_action_sequencer_game_114243():
     """Verify action sequencing on actual game 114243 events."""
     events = load_events(114243)

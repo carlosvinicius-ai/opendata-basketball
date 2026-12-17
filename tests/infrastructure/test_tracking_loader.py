@@ -1,9 +1,14 @@
 """Integration and unit tests for TrackingLoader."""
 
+from pathlib import Path
+
 import polars as pl
+import pytest
 
 from domain.protocols import ITrackingLoader
 from infrastructure.tracking_loader import TRACKING_SCHEMA, TrackingLoader
+
+HAS_RAW_TRACKING = Path("data/matches/114243/114243_tracking_data.jsonl.gz").exists()
 
 
 def test_tracking_loader_satisfies_protocol():
@@ -12,6 +17,7 @@ def test_tracking_loader_satisfies_protocol():
     assert isinstance(loader, ITrackingLoader)
 
 
+@pytest.mark.skipif(not HAS_RAW_TRACKING, reason="Raw SkillCorner tracking not present (excluded from git)")
 def test_tracking_loader_sample_1000_frames_game_114243():
     """Test streaming and parsing 1000 frames from game 114243."""
     loader = TrackingLoader()

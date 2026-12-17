@@ -1,10 +1,18 @@
 """Unit and integration tests for GraphBuilder."""
 
+from pathlib import Path
+
 import polars as pl
+import pytest
 
 from infrastructure.event_loader import load_events
 from infrastructure.graph_builder import GraphBuilder, GraphData
 from infrastructure.tracking_loader import load_tracking
+
+HAS_RAW_DATA = (
+    Path("data/matches/114243/114243_dynamic_events.json").exists()
+    and Path("data/matches/114243/114243_tracking_data.jsonl.gz").exists()
+)
 
 
 def test_graph_builder_basic_construction():
@@ -36,6 +44,7 @@ def test_graph_builder_basic_construction():
     assert graph.y == 1
 
 
+@pytest.mark.skipif(not HAS_RAW_DATA, reason="Raw SkillCorner data not present (excluded from git)")
 def test_graph_builder_10_chances_game_114243():
     """Test graph construction on 10 actual chances from game 114243."""
     events = load_events(114243)

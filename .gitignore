@@ -34,3 +34,7 @@ models/
 # MkDocs
 site/
 .cache/
+
+# SkillCorner Raw Tracking Data (Analytics Cup rule: do not commit raw data)
+data/matches/
+*.jsonl.gz

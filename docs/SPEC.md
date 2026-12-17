@@ -17,6 +17,28 @@ The **Full Spectrum Player Value (FSPV)** framework bridges this analytical gap 
 
 $$\text{FSPV} = \alpha \cdot \text{BAV}_z + (1 - \alpha) \cdot \text{SCI}_z, \quad \alpha \in [0, 1]$$
 
+### 1.1 Answering the ACB Theme: "What Makes One Shot Better Than Another?"
+
+The official theme proposed for the SkillCorner Basketball Track asks:
+> *"What makes one shot better than another? Use tracking and contextual data to explore how player positioning, defensive pressure, movement, spacing and game context influence shot selection and shot quality."*
+
+The FSPV framework provides a direct mathematical and physical formulation to answer this question across three interconnected layers:
+
+1. **Contextual Shot Quality (xShot):**
+   A shot's intrinsic quality is modeled by $P(\text{score} \mid S_{\text{shot}}) \in [0, 1]$. Rather than evaluating raw shot outcome (make vs. miss), the BAV state representation accounts for:
+   - Euclidean distance and azimuth angle to the rim ($d_{\text{basket}}, \theta_{\text{basket}}$).
+   - Instantaneous defender pressure: distance to closest defender ($d_{\text{def}}$), defender velocity vector, and contest angle.
+   - Ball arrival speed and physical release window.
+   - Shot zone difficulty (Restricted Area vs. Mid-Range vs. Above-the-Break 3).
+
+2. **Shot Creation Value (Decision Sequencing):**
+   A high-quality shot rarely occurs in isolation; it is manufactured through sequential decisions. BAV quantifies the value of preceding actions:
+   $$V(a_{\text{drive}}) = P(S_{\text{post-drive}}) - P(S_{\text{pre-drive}})$$
+   A drive or pick that collapses defensive coverage directly transforms a low-probability, contested state into an open, high-quality shot opportunity. BAV credits the creator for generating shot quality even when a teammate takes the final attempt.
+
+3. **Spatial Gravity & Spacing Generation (SCI):**
+   Off-ball players dictate shot quality through defensive gravity. By modeling 11-node spatial proximity graphs via GraphSAGE, SCI measures how off-ball relocation and screens distort opposing defenders, stretching the court and granting the ball-handler the critical split-second of separation needed to execute an efficient shot.
+
 ---
 
 ## 2. Ball Action Value (BAV) Mathematical Formulation

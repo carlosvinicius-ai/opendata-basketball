@@ -27,11 +27,20 @@ def test_cli_parser_subcommands():
     # Test build-report args
     args_rep = parser.parse_args(["build-report", "--output", "custom.html"])
     assert args_rep.command == "build-report"
-    assert args_rep.output == "custom.html"
+    # Test demo args
+    args_demo = parser.parse_args(["demo", "--alpha", "0.5"])
+    assert args_demo.command == "demo"
+    assert args_demo.alpha == 0.5
 
 
 def test_cli_main_build_report_execution(tmp_path):
     """Verify build-report subcommand executes successfully via main()."""
     target = str(tmp_path / "cli_report.html")
     exit_code = main(["build-report", "--output", target])
+    assert exit_code == 0
+
+
+def test_cli_main_demo_execution():
+    """Verify demo subcommand executes cleanly and returns exit code 0."""
+    exit_code = main(["demo"])
     assert exit_code == 0

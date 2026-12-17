@@ -28,7 +28,11 @@ jobs:
 
       - name: Lint with Ruff
         run: |
-          ruff check src/ tests/
+          ruff check src/ tests/ scripts/ main.py
+
+      - name: Verify Demo Entrypoint
+        run: |
+          python main.py --demo
 
       - name: Run Data Leakage Tests
         run: |

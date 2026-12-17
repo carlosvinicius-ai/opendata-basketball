@@ -138,6 +138,102 @@ def cmd_build_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    """Execute rapid end-to-end demonstration (< 10 seconds) for evaluation."""
+    import json
+    import time
+
+    start_time = time.time()
+    print("=" * 60)
+    print("Full Spectrum Player Value (FSPV) — Quick Demo Mode")
+    print("=" * 60)
+
+    sample_events_path = Path("data/matches/114243/114243_dynamic_events.json")
+    has_raw_data = sample_events_path.exists()
+
+    if has_raw_data:
+        print("[*] Loading sample game (114243: BAXI Manresa vs Coviran Granada)...")
+        events = load_events(114243)
+        sequencer = ActionSequencer()
+        actions = sequencer.extract_sequences(events, game_id=114243)
+        print(f"[+] Sequenced {len(actions)} on-ball micro-actions.")
+
+        extractor = StateExtractor()
+        feats = extractor.extract_features(actions, events)
+
+        bav_model = BAVModel()
+        model_path = Path("models/bav_xgboost.json")
+        if model_path.exists():
+            bav_model.load_model(str(model_path))
+            print(f"[+] Loaded pretrained BAV model from {model_path}.")
+        else:
+            print("[*] Training quick BAV model on sample...")
+            bav_model.train_and_evaluate(feats, train_games=(114243,), test_games=(114243,))
+
+        scorer = BAVScorer(model=bav_model)
+        scored = scorer.score_actions(feats)
+        print(f"[+] Scored {len(scored)} actions with BAV Delta P(score).")
+    else:
+        print("[i] Raw SkillCorner match files (data/matches/) not detected locally.")
+        print("    Running clean-clone demo using pre-computed FSPV analytics.")
+        print("    (Run `python scripts/setup_data.py` to link the 10 raw ACB games.)")
+
+    # Combine and synthesize FSPV
+    alpha = getattr(args, "alpha", 0.5)
+    bav_path = Path("outputs/scores/bav_scores.parquet")
+    sci_path = Path("outputs/scores/sci_scores.parquet")
+    cockpit_data_path = Path("reports/data/cockpit_data.json")
+
+    if bav_path.exists() and sci_path.exists():
+        combiner = PlayerValueCombiner(alpha=alpha)
+        player_meta = load_player_directory() if has_raw_data else None
+        rankings = combiner.combine(
+            bav_scores=str(bav_path),
+            sci_scores=str(sci_path),
+            player_metadata=player_meta,
+        )
+        validator = PlayerValueValidator()
+        val_report = validator.validate(rankings)
+        print(f"[+] Statistical validation status: {val_report.get('status')}")
+        top_rows = (
+            list(rankings.head(5).iter_rows(named=True))
+            if hasattr(rankings, "iter_rows")
+            else rankings[:5]
+        )
+    elif cockpit_data_path.exists():
+        payload = json.loads(cockpit_data_path.read_text(encoding="utf-8"))
+        top_rows = payload.get("players", [])[:5]
+        print("[+] Loaded Top 5 ACB performers from pre-computed Scouting Cockpit data.")
+    else:
+        top_rows = []
+
+    builder = ReportBuilder()
+    html_path = builder.build_report()
+    cockpit_res = builder.build_modular_cockpit()
+    cockpit_index = (
+        cockpit_res.get("index_html", "reports/index.html")
+        if isinstance(cockpit_res, dict)
+        else cockpit_res
+    )
+
+    elapsed = time.time() - start_time
+    print("=" * 60)
+    print("[+] Top 5 Liga ACB Performers (FSPV):")
+    for i, p in enumerate(top_rows, 1):
+        p_name = p.get("player_name", "Unknown")
+        team = p.get("team") or p.get("team_name") or "ACB"
+        fspv = p.get("fspv_score", 0.0)
+        bav = p.get("bav_score", 0.0)
+        sci = p.get("sci_score", 0.0)
+        print(f"  {i}. {p_name} ({team}) -> FSPV: {fspv:+.2f} (BAV_z: {bav:+.2f}, SCI_z: {sci:+.2f})")
+
+    print(f"\n[+] Standalone Report      : {html_path}")
+    print(f"[+] Interactive Cockpit    : {cockpit_index}")
+    print(f"[+] Demo completed successfully in {elapsed:.2f} seconds!")
+    print("=" * 60)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construct CLI argument parser."""
     parser = argparse.ArgumentParser(
@@ -145,6 +241,10 @@ def build_parser() -> argparse.ArgumentParser:
         description="SkillCorner Basketball Analytics Cup — Full Spectrum Player Value CLI",
     )
     subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
+
+    # demo
+    p_demo = subparsers.add_parser("demo", help="Execute rapid end-to-end demonstration (< 10 seconds)")
+    p_demo.add_argument("--alpha", type=float, default=0.5, help="BAV weight in FSPV [0.0, 1.0]")
 
     # run-bav
     p_bav = subparsers.add_parser("run-bav", help="Execute BAV (on-ball action value) pipeline")
@@ -180,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     commands = {
+        "demo": cmd_demo,
         "run-bav": cmd_run_bav,
         "run-sci": cmd_run_sci,
         "run-all": cmd_run_all,
